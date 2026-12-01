@@ -85,25 +85,7 @@ jobs:
           if ! verify_store; then
             # Text-file copy may append CR/LF. The original generated password has no line endings.
             original_password="$NAH_STORE_PASSWORD"
-            while [[ "$NAH_STORE_PASSWORD" == *
-      - name: Upload verified release files
-        uses: actions/upload-artifact@v4
-        with:
-          name: NAH-So-truc-signed-release
-          path: release/
-          if-no-files-found: error
-          retention-days: 14
-\n' || "$NAH_STORE_PASSWORD" == *
-      - name: Upload verified release files
-        uses: actions/upload-artifact@v4
-        with:
-          name: NAH-So-truc-signed-release
-          path: release/
-          if-no-files-found: error
-          retention-days: 14
-\r' ]]; do
-              NAH_STORE_PASSWORD="${NAH_STORE_PASSWORD%?}"
-            done
+            NAH_STORE_PASSWORD="$(printf '%s' "$NAH_STORE_PASSWORD" | python3 -c 'import sys; sys.stdout.write(sys.stdin.read().rstrip(chr(10)+chr(13)))')"
             if [[ "$NAH_STORE_PASSWORD" != "$original_password" ]] && verify_store; then
               echo "::notice::Removed trailing line endings from the password secret."
             else
