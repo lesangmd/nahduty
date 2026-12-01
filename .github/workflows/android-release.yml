@@ -1,0 +1,42 @@
+name: NAH Sổ trực — Android signed release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and verify signed APK
+        env:
+          NAH_KEYSTORE_B64: ${{ secrets.NAH_KEYSTORE_B64 }}
+          NAH_STORE_PASSWORD: ${{ secrets.NAH_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${NAH_KEYSTORE_B64:?Configure NAH_KEYSTORE_B64 in repository Actions secrets}"
+          : "${NAH_STORE_PASSWORD:?Configure NAH_STORE_PASSWORD in repository Actions secrets}"
+          umask 077
+          export NAH_KEYSTORE="$RUNNER_TEMP/nah-duty-release.p12"
+          trap 'rm -f "$NAH_KEYSTORE"' EXIT
+          printf '%s' "$NAH_KEYSTORE_B64" | base64 --decode > "$NAH_KEYSTORE"
+          unset NAH_KEYSTORE_B64
+          bash scripts/build-release.sh
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: NAH-So-truc-signed-release
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
