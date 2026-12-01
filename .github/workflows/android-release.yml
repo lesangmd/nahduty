@@ -67,8 +67,54 @@ jobs:
           umask 077
           export NAH_KEYSTORE="$RUNNER_TEMP/nah-duty-release.p12"
           trap 'rm -f "$NAH_KEYSTORE"' EXIT
-          printf '%s' "$NAH_KEYSTORE_B64" | base64 --decode > "$NAH_KEYSTORE"
+          if ! printf '%s' "$NAH_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$NAH_KEYSTORE"; then
+            echo "::error::NAH_KEYSTORE_B64 is not valid Base64"
+            exit 1
+          fi
           unset NAH_KEYSTORE_B64
+          actual_sha="$(sha256sum "$NAH_KEYSTORE" | cut -d ' ' -f 1)"
+          if [[ "$actual_sha" == "235be35ada2686b1fca8093841d547205b0f13a19e70d238440a6b2785e19fcd" ]]; then
+            echo "Keystore bytes match the original NAH release file."
+          else
+            echo "::warning::Keystore bytes differ from the original file; checking certificate identity."
+          fi
+          verify_store() {
+            keytool -list -v -storetype PKCS12 -keystore "$NAH_KEYSTORE" -storepass:env NAH_STORE_PASSWORD -alias nah-duty-release > "$RUNNER_TEMP/nah-cert-check.txt" 2>/dev/null
+          }
+          trap 'rm -f "$NAH_KEYSTORE" "$RUNNER_TEMP/nah-cert-check.txt"' EXIT
+          if ! verify_store; then
+            # Text-file copy may append CR/LF. The original generated password has no line endings.
+            original_password="$NAH_STORE_PASSWORD"
+            while [[ "$NAH_STORE_PASSWORD" == *
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: NAH-So-truc-signed-release
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+\n' || "$NAH_STORE_PASSWORD" == *
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: NAH-So-truc-signed-release
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+\r' ]]; do
+              NAH_STORE_PASSWORD="${NAH_STORE_PASSWORD%?}"
+            done
+            if [[ "$NAH_STORE_PASSWORD" != "$original_password" ]] && verify_store; then
+              echo "::notice::Removed trailing line endings from the password secret."
+            else
+              echo "::error::Cannot open PKCS12 or find nah-duty-release. Verify the two Actions secrets using the original key and password."
+              exit 1
+            fi
+            unset original_password
+          fi
+          grep -Fq 'PrivateKeyEntry' "$RUNNER_TEMP/nah-cert-check.txt" || { echo "::error::Expected private key entry not found"; exit 1; }
+          grep -Fiq '10:92:6C:06:A9:DA:18:42:05:2D:D6:0D:A7:E8:0D:08:12:11:E3:08:9E:9E:25:72:90:01:3A:6F:3C:10:D4:E6' "$RUNNER_TEMP/nah-cert-check.txt" || { echo "::error::Signing certificate differs from the original NAH release certificate"; exit 1; }
+          echo "Keystore password, alias, and original certificate verified."
           bash scripts/build-release.sh
       - name: Upload verified release files
         uses: actions/upload-artifact@v4
