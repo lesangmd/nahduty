@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
  namespace = "vn.nah.duty"
  compileSdk = 35
- defaultConfig { applicationId = "vn.nah.duty"; minSdk = 26; targetSdk = 34; versionCode = 5; versionName = "1.0.0" }
+ defaultConfig { applicationId = "vn.nah.duty"; minSdk = 26; targetSdk = 34; versionCode = 6; versionName = "1.0.1" }
  signingConfigs { create("release") {
    val path = System.getenv("NAH_KEYSTORE")
    if (!path.isNullOrBlank()) { storeFile = file(path); storePassword = System.getenv("NAH_STORE_PASSWORD"); keyAlias = "nah-duty-release"; keyPassword = System.getenv("NAH_STORE_PASSWORD"); storeType = "PKCS12" }
